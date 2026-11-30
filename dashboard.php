@@ -1,0 +1,24 @@
+<?php require_once __DIR__.'/includes/db.php';require_login();
+// Delete one of my own uploads (owner only)
+if($_SERVER['REQUEST_METHOD']==='POST'&&isset($_POST['delete_id'])){
+  csrf_check();
+  $did=(int)$_POST['delete_id'];
+  $f=db()->prepare('SELECT id FROM materials WHERE id=? AND user_id=?');$f->execute([$did,user()['id']]);
+  if($f->fetch()){delete_material_disk([$did]);db()->prepare('DELETE FROM materials WHERE id=? AND user_id=?')->execute([$did,user()['id']]);flash('success','Material deleted.');}
+  redirect('dashboard.php');
+}
+$u=user();
+$st=db()->prepare('SELECT m.*,(SELECT AVG(stars) FROM ratings WHERE material_id=m.id) avg_stars,(SELECT COUNT(*) FROM ratings WHERE material_id=m.id) rating_count,(SELECT COUNT(*) FROM favorites WHERE material_id=m.id) fav_count,(SELECT COUNT(*) FROM material_files WHERE material_id=m.id) file_count FROM materials m WHERE m.user_id=? ORDER BY m.created_at DESC');
+$st->execute([$u['id']]);$mine=$st->fetchAll();
+$stats=['all'=>count($mine),'approved'=>0,'pending'=>0,'rejected'=>0];foreach($mine as $m)$stats[$m['status']]++;
+$top=$mine;usort($top,fn($a,$b)=>$b['downloads']<=>$a['downloads']);$top=array_slice($top,0,8);
+page_header('Dashboard');?>
+<section class="section dashboard"><div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h1 class="hello"><?=avatar($u['full_name'],$u['photo']??'',52)?> Hello, <?=h($u['full_name'])?> 👋</h1><p><?php if(is_admin()):?><span class="status approved">Administrator</span> · <?php else:?><span class="status pending" style="background:#eef2ee;color:#4b5b54"><?=h(ucfirst($u['role']))?></span> · <?php endif?>Manage your profile and shared learning resources.</p></div><a class="btn" href="upload.php">+ Upload material</a></div>
+<div class="stats"><div class="stat"><small>My materials</small><strong><?=$stats['all']?></strong></div><div class="stat"><small>Approved</small><strong><?=$stats['approved']?></strong></div><div class="stat"><small>Pending review</small><strong><?=$stats['pending']?></strong></div><div class="stat"><small>Rejected</small><strong><?=$stats['rejected']?></strong></div></div>
+<?php if($mine):?><div class="chart-grid">
+<?=chart_card('My materials by status','doughnut',['Approved','Pending','Rejected'],[$stats['approved'],$stats['pending'],$stats['rejected']])?>
+<?=chart_card('Downloads per material (top 8)','hbar',array_column($top,'title'),array_column($top,'downloads'))?>
+</div><?php endif?>
+<div class="section-head smaller"><h2>My materials</h2><a href="profile.php">Edit profile →</a></div><div class="table-wrap"><table><thead><tr><th>Material</th><th>Course</th><th>Status</th><th>Files</th><th>Downloads</th><th>Rating</th><th>♥</th><th>Uploaded</th><th>Actions</th></tr></thead><tbody><?php foreach($mine as $m):?><tr><td><strong><?=h($m['title'])?></strong><?php if($m['status']==='rejected'&&$m['rejection_note']):?><small class="reject-note">Note: <?=h($m['rejection_note'])?></small><?php endif?></td><td><?=h($m['course'])?></td><td><span class="status <?=h($m['status'])?>"><?=ucfirst($m['status'])?></span></td><td><?=(int)$m['file_count']?></td><td><?=$m['downloads']?></td><td><?=$m['rating_count']?number_format((float)$m['avg_stars'],1).' ★ ('.(int)$m['rating_count'].')':'–'?></td><td><?=(int)$m['fav_count']?></td><td><?=date('M d, Y',strtotime($m['created_at']))?></td><td><a class="btn btn-small btn-outline" href="edit_material.php?id=<?=$m['id']?>">Edit</a> <form class="inline-form" method="post" onsubmit="return confirm('Delete this material permanently?')"><?=csrf_field()?><input type="hidden" name="delete_id" value="<?=$m['id']?>"><button class="btn btn-small btn-danger">Delete</button></form></td></tr><?php endforeach?><?php if(!$mine):?><tr><td colspan="9">You have not uploaded any materials yet.</td></tr><?php endif?></tbody></table></div><?php if(is_admin()): $pc=(int)db()->query("SELECT COUNT(*) FROM materials WHERE status='pending'")->fetchColumn();?>
+<div class="admin-panel"><div><strong>Administrator tools</strong><p>As an administrator you approve or reject uploaded materials before they appear in the library.</p></div><div class="admin-actions"><a class="btn" href="admin_review.php">Review materials (<?=$pc?> pending)</a><a class="btn btn-outline" href="admin_dashboard.php">Admin dashboard</a><a class="btn btn-outline" href="admin_manage.php">Manage users</a><a class="btn btn-outline" href="admin_categories.php">Departments &amp; courses</a><a class="btn btn-outline" href="admin_reports.php">Reports</a></div></div>
+<?php else:?><p class="role-note">ℹ️ New uploads stay <strong>Pending</strong> until the administrator approves them. The administrator reviews uploads within 48 hours. If a material is rejected, read the note, edit it and it goes back for review.</p><?php endif?></section><?php page_footer();?>

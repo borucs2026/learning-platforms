@@ -1,0 +1,5 @@
+Options -Indexes
+# Uploaded scripts/pages must never run from this folder (files are served only through download.php / preview.php)
+<FilesMatch "\.(php|phtml|php[0-9]|html?|xhtml)$">
+  Require all denied
+</FilesMatch>
