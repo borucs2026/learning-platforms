@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LearnShare | Register</title><link rel="icon" type="image/png" href="images/logo.png"><link rel="stylesheet" href="css/style.css"></head><body>
+<header class="navbar"><a class="brand" href="index.html"><img class="brand-logo" src="images/logo.png" alt="Borana University logo" width="38" height="38">Learn<span>Share</span></a><nav><a href="browse.php">Library</a><a href="login.html">Login</a><a class="nav-cta" href="register.html">Get started</a></nav></header>
+<div class="auth-wrap"><form class="auth-card" method="post" action="register.php"><h1>Create account</h1><p>Join your academic resource community.</p><div id="message" class="alert"></div><label>Full name<input name="full_name" required maxlength="120"></label><label>University ID<input name="university_id" required inputmode="numeric" pattern="[0-9]{3,20}" placeholder="e.g. 065" title="Digits only (at least 3)"></label><label>Email<input type="email" name="email" required></label><label>Account type<select name="role"><option value="student">Student</option><option value="instructor">Instructor</option></select></label><label>Department<select name="department" id="department" required><option value="">Select department</option></select></label><label id="otherDeptBox" style="display:none">Your department<input type="text" name="other_department" id="other_department" maxlength="120" placeholder="Type your department name"><small>Use the full name, for example Civil Engineering.</small></label><label>Password<input type="password" id="password" name="password" minlength="8" required><small>At least 8 characters, including a number.</small></label><label>Confirm password<input type="password" id="confirm" name="confirm" minlength="8" required></label><label style="font-weight:400"><input type="checkbox" id="showpw" style="width:auto;display:inline;margin:0 6px 0 0">Show password</label><button class="btn full">Create account</button><p class="auth-bottom">Already registered? <a href="login.html">Sign in</a></p></form></div>
+<footer><div class="footer-brand"><img class="footer-logo" src="images/logo.png" alt="" width="30" height="30"> LearnShare <span>• Borana University</span></div><p>Academic resources shared by students, for students.</p><small>Web Programming Group 5 · 2026</small></footer><script src="js/main.js"></script>
+<script>
+// Fill the Department list from the database, then add "Other" so any department can register
+var deptSel=document.getElementById('department'),otherBox=document.getElementById('otherDeptBox'),otherIn=document.getElementById('other_department');
+function addOther(){var o=document.createElement('option');o.value='__other__';o.textContent='Other (my department is not listed)...';deptSel.appendChild(o);}
+fetch('api_departments.php').then(function(r){return r.json();}).then(function(list){
+  list.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n;deptSel.appendChild(o);});
+  addOther();
+}).catch(function(){addOther();});
+deptSel.addEventListener('change',function(){var other=deptSel.value==='__other__';otherBox.style.display=other?'block':'none';otherIn.required=other;if(other)otherIn.focus();});
+// Check the form before it is sent
+document.getElementById('showpw').addEventListener('change',function(e){var t=e.target.checked?'text':'password';document.getElementById('password').type=t;document.getElementById('confirm').type=t;});
+document.querySelector('form.auth-card').addEventListener('submit',function(e){
+  var p=document.getElementById('password').value,c=document.getElementById('confirm').value,box=document.getElementById('message'),msg='';
+  if(p!==c)msg='Passwords do not match.';else if(!/\d/.test(p))msg='Password must contain at least one number.';
+  if(msg){e.preventDefault();box.textContent=msg;box.className='alert error';}
+});
+</script>
+</body></html>
